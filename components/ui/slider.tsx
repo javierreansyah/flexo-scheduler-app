@@ -9,7 +9,7 @@ export function Slider({
       data-slot="slider"
       className={
         variant === "timeline"
-          ? "flex min-w-0 max-w-36 flex-1 items-center pr-2 sm:w-36 sm:flex-none"
+          ? "flex min-w-28 max-w-44 flex-1 items-center px-2 sm:w-36 sm:flex-none"
           : "flex w-36 items-center"
       }
       {...props}

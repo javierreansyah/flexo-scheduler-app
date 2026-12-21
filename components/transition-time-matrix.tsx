@@ -7,6 +7,7 @@ import {
   TableCell,
   TableScroll,
   TableToolbar,
+  TableActions,
   TableFilter,
   TableFooter,
 } from "@/components/ui/table";
@@ -147,8 +148,8 @@ export function TransitionTimeMatrix({
           count={visibleRows.length}
           totalCount={labels.length}
         />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <div className="w-28 sm:w-32">
+        <TableActions>
+          <div className="min-w-0 flex-1 sm:w-32 sm:flex-none">
             <Select
               value={unit}
               items={[
@@ -178,7 +179,7 @@ export function TransitionTimeMatrix({
           >
             Restore Defaults
           </Button>
-        </div>
+        </TableActions>
       </TableToolbar>
 
       {error && (
@@ -194,28 +195,15 @@ export function TransitionTimeMatrix({
           <TableHeader>
             <TableRow>
               <TableHead variant="matrix-label" scope="col">
-                From / To ({unit === "minutes" ? "min" : "h"})
+                From / To
               </TableHead>
-              {labels.map((to) => {
-                const toColor = to !== "empty" ? colorById.get(to) : undefined;
-                return (
-                  <TableHead scope="col" key={to}>
-                    <span className="inline-flex items-center gap-1.5">
-                      {toColor && (
-                        <Input
-                          variant="indicator"
-                          type="color"
-                          value={toColor.hex}
-                          disabled
-                          aria-hidden="true"
-                          tabIndex={-1}
-                        />
-                      )}
-                      {name(to)}
-                    </span>
-                  </TableHead>
-                );
-              })}
+              {labels.map((to) => (
+                <TableHead variant="matrix" scope="col" key={to}>
+                  <span className="block truncate" title={name(to)}>
+                    {name(to)}
+                  </span>
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -7,6 +7,7 @@ import {
   TableCell,
   TableScroll,
   TableToolbar,
+  TableActions,
   TableFilter,
   TableFooter,
 } from "@/components/ui/table";
@@ -69,7 +70,7 @@ export function ColorCatalog({
           count={filtered.length}
           totalCount={colors.length}
         />
-        <div className="ml-auto">
+        <TableActions>
           <AddEntryDialog
             title="Add Color"
             columns={[
@@ -79,7 +80,7 @@ export function ColorCatalog({
             disabled={disabled}
             onCommit={addColor}
           />
-        </div>
+        </TableActions>
       </TableToolbar>
       {error && (
         <p

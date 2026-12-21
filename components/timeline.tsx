@@ -73,10 +73,10 @@ export function TimelineControls({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
         {view === "scroll" && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Zoom</span>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none">
+            <span className="shrink-0 text-xs text-muted-foreground">Zoom</span>
             <Slider
               variant="timeline"
               aria-label="Timeline Zoom"
@@ -85,7 +85,7 @@ export function TimelineControls({
               value={scale}
               onValueChange={(value) => setScale(Number(value))}
             />
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {scale}px/h
             </span>
           </div>

@@ -118,3 +118,60 @@ test("zero layout shift across input tabs, sidebar state changes, and schedule v
   expect(await docY(footer)).toBeCloseTo(initialFooterY, 0);
   await page.getByRole("button", { name: "Close job details" }).click();
 });
+
+test("mobile 2D sticky matrix headers stay above scrolled rows and schedule rows stay single-line", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Project actions" }).click();
+  await page.getByRole("menuitem", { name: "Industry Example" }).click();
+
+  // Changeovers 2D sticky check: scroll BOTH vertically and horizontally
+  await page.getByRole("tab", { name: "Changeovers", exact: true }).click();
+  const matrixScroll = page.getByRole("region", {
+    name: "Scrollable changeover matrix",
+  });
+  await matrixScroll.evaluate((el) => {
+    el.scrollTop = 120;
+    el.scrollLeft = 100;
+  });
+  const corner = page.getByRole("columnheader", { name: "From / To" });
+  expect(
+    await corner.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(
+        document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        ),
+      );
+    }),
+  ).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath("mobile-changeovers-scrolled.png"),
+  });
+
+  // Optimize and verify mobile Schedule Table rows stay compact single-line (44px)
+  await page.getByRole("combobox", { name: "Speed Preset" }).click();
+  await page.getByRole("option", { name: "Quick", exact: true }).click();
+  await page.getByRole("button", { name: "Optimize", exact: true }).click();
+  await expect(page.locator(".job-bar").first()).toBeVisible({
+    timeout: 30000,
+  });
+  await page.getByRole("button", { name: "Timeline view" }).click();
+  await page.getByRole("menuitem", { name: "Scroll", exact: true }).click();
+  expect(
+    (await page.locator('[data-slot="slider"]').boundingBox())!.width,
+  ).toBeGreaterThanOrEqual(100);
+  await page.getByRole("tab", { name: "Table", exact: true }).click();
+  const scheduleRow = page
+    .getByRole("region", { name: "Schedule Table" })
+    .locator('[data-slot="table-body"] [data-slot="table-row"]')
+    .filter({ has: page.locator("td") })
+    .first();
+  expect((await scheduleRow.boundingBox())!.height).toBeCloseTo(44, 0);
+  await page
+    .locator(".schedule-results")
+    .screenshot({ path: testInfo.outputPath("mobile-schedule-table.png") });
+});

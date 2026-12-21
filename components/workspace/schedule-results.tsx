@@ -159,6 +159,7 @@ export const ScheduleResults = memo(function ScheduleResults() {
           <div className="min-w-0 py-2">
             <Button
               variant="outline"
+              aria-label="Export Schedule CSV"
               disabled={!result}
               onClick={async () => {
                 if (!result) return;
@@ -176,7 +177,8 @@ export const ScheduleResults = memo(function ScheduleResults() {
                 }
               }}
             >
-              Export Schedule CSV
+              <span className="sm:hidden">Export CSV</span>
+              <span className="hidden sm:inline">Export Schedule CSV</span>
             </Button>
           </div>
         </div>
@@ -278,22 +280,22 @@ export const ScheduleResults = memo(function ScheduleResults() {
                               key={row.job.id}
                               variant={row.job.locked ? "locked" : "default"}
                             >
-                              <TableCell>{row.machine}</TableCell>
-                              <TableCell>{row.job.id}</TableCell>
-                              <TableCell>{row.inks || "—"}</TableCell>
-                              <TableCell numeric>
+                              <TableCell nowrap>{row.machine}</TableCell>
+                              <TableCell nowrap>{row.job.id}</TableCell>
+                              <TableCell nowrap>{row.inks || "—"}</TableCell>
+                              <TableCell numeric nowrap>
                                 {row.job.setup_start?.toFixed(3)}
                               </TableCell>
-                              <TableCell numeric>
+                              <TableCell numeric nowrap>
                                 {row.setupDuration.toFixed(3)}
                               </TableCell>
-                              <TableCell numeric>
+                              <TableCell numeric nowrap>
                                 {row.job.start?.toFixed(3)}
                               </TableCell>
-                              <TableCell numeric>
+                              <TableCell numeric nowrap>
                                 {row.job.completion?.toFixed(3)}
                               </TableCell>
-                              <TableCell>
+                              <TableCell nowrap>
                                 {row.job.locked ? "Yes" : "No"}
                               </TableCell>
                             </TableRow>

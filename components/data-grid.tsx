@@ -7,6 +7,7 @@ import {
   TableCell,
   TableScroll,
   TableToolbar,
+  TableActions,
   TableFilter,
 } from "@/components/ui/table";
 
@@ -165,9 +166,7 @@ export function DataGrid({
             <span>Delete ({selected.size})</span>
           </Button>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {toolbarActions}
-        </div>
+        <TableActions>{toolbarActions}</TableActions>
       </TableToolbar>
       <span className="sr-only" role="status" aria-live="polite">
         {sortLabel
@@ -196,6 +195,7 @@ export function DataGrid({
               {columns.map((c) => (
                 <TableHead
                   key={c.key}
+                  variant={c.options ? "inks" : "default"}
                   aria-sort={
                     sort === c.key
                       ? descending
@@ -275,7 +275,9 @@ export function DataGrid({
                     {columns.map((c, col) => (
                       <TableCell
                         key={c.key}
+                        variant={c.options ? "inks" : "default"}
                         numeric={c.key === "quantity" || c.key === "arrival"}
+                        nowrap={Boolean(c.readOnly)}
                         onPaste={(e) => {
                           const text = e.clipboardData.getData("text");
                           if (!text.includes("\t") && !text.includes("\n"))

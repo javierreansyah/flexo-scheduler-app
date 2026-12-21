@@ -129,15 +129,22 @@
   top: 0.5rem;
   left: 0.5rem;
   z-index: 60;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  overflow: visible;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--foreground);
   background: var(--background);
   color: var(--foreground);
   font-size: var(--text-sm);
-  transform: translateY(-200%);
-}
-.skip-link:focus-visible {
-  transform: translateY(0);
+  clip-path: none;
 }
 
 /* Shared page rail and editorial hierarchy. */
@@ -517,6 +524,11 @@
   }
   .optimizer > section:first-child > div:first-of-type {
     margin-top: 1.75rem;
+  }
+}
+@media (max-width: 639px) {
+  [data-slot="table-actions"] > [data-slot="button"]:not([data-size="icon"]) {
+    flex: 1 1 0%;
   }
 }
 @media (max-width: 600px) {
