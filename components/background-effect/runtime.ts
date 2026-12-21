@@ -185,6 +185,7 @@ export function createBackgroundRuntime(
 
   return {
     sync() {
+      if (!options.current.sequences) animations.length = 0;
       renderer?.configure(config.current);
       resize(state.containerWidth, state.containerHeight);
     },

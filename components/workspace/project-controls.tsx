@@ -1,7 +1,6 @@
-"use client";
 import { Field } from "@/components/ui/field";
 
-import { useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +34,7 @@ import { advance, example, importProject, initial } from "@/lib/model";
 import { download } from "@/lib/download";
 import { useWorkspace } from "./workspace-context";
 
-export function ProjectControls() {
+export const ProjectControls = memo(function ProjectControls() {
   const {
     project,
     update,
@@ -50,9 +49,39 @@ export function ProjectControls() {
     action,
     replace,
   } = useWorkspace();
-  const [arrival, setArrival] = useState("1");
+  const [arrival, setArrival] = useState(() => String(snapshot.now + 1));
+  useEffect(() => {
+    setArrival(String(snapshot.now + 1));
+  }, [snapshot.now]);
   const arrivalHour = Number(arrival);
+  const hasHistory = history.length > 0;
+  const activeIsDraft = activeNode(project).result === undefined;
+  const arrivalInvalid =
+    hasHistory &&
+    Boolean(arrival.trim()) &&
+    (!Number.isFinite(arrivalHour) || arrivalHour <= snapshot.now);
   const file = useRef<HTMLInputElement>(null);
+  const horizonItems = useMemo(
+    () =>
+      project.horizons!.nodes.map((n) => ({
+        value: n.id,
+        label: labels.get(n.id),
+      })),
+    [project.horizons, labels],
+  );
+  const horizonGroups = useMemo(() => {
+    const groups = new Map<
+      number,
+      NonNullable<typeof project.horizons>["nodes"]
+    >();
+    for (const n of project.horizons!.nodes) {
+      const time = n.state.snapshot.now;
+      const list = groups.get(time);
+      if (list) list.push(n);
+      else groups.set(time, [n]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a - b);
+  }, [project.horizons]);
   return (
     <>
       <section
@@ -108,84 +137,70 @@ export function ProjectControls() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <Field>
-          Horizon
+        <Field group>
+          <span>Horizon</span>
           <Select
             value={project.horizons!.active}
             disabled={busy || !ready}
             onValueChange={(value) => {
               if (value) selectCheckpoint(value);
             }}
-            items={project.horizons!.nodes.map((n) => ({
-              value: n.id,
-              label: labels.get(n.id),
-            }))}
+            items={horizonItems}
           >
             <SelectTrigger aria-label="Horizon">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[
-                ...new Set(
-                  project.horizons!.nodes.map((n) => n.state.snapshot.now),
-                ),
-              ]
-                .sort((a, b) => a - b)
-                .map((time) => (
-                  <SelectGroup key={time}>
-                    <SelectGroupLabel>Horizon {time}h</SelectGroupLabel>
-                    {project
-                      .horizons!.nodes.filter(
-                        (n) => n.state.snapshot.now === time,
-                      )
-                      .map((n) => (
-                        <SelectItem key={n.id} value={n.id}>
-                          {labels.get(n.id)}
-                          {n.unavailable ? " · view only" : ""}
-                        </SelectItem>
-                      ))}
-                  </SelectGroup>
-                ))}
+              {horizonGroups.map(([time, nodes]) => (
+                <SelectGroup key={time}>
+                  <SelectGroupLabel>Horizon {time}h</SelectGroupLabel>
+                  {nodes.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {labels.get(n.id)}
+                      {n.unavailable ? " · view only" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
             </SelectContent>
           </Select>
         </Field>
-        {history.length > 0 && (
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <Field>
-                Arrival Hour{" "}
-                <Input
-                  aria-label="Next batch arrival hour"
-                  type="number"
-                  min={snapshot.now}
-                  step="any"
-                  value={arrival}
-                  onChange={(e) => setArrival(e.target.value)}
-                />
-              </Field>
-            </div>
-            <Button
-              variant="outline"
-              disabled={
-                busy ||
-                !ready ||
-                unavailable ||
-                !arrival.trim() ||
-                !Number.isFinite(arrivalHour) ||
-                arrivalHour <= snapshot.now ||
-                activeNode(project).result === undefined
-              }
-              onClick={() =>
-                action(() => {
-                  update(advance(project, arrivalHour));
-                  setArrival(String(arrivalHour + 1));
-                })
-              }
-            >
-              Start Next Batch <ArrowUpRight size={14} />
-            </Button>
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Field>
+              Arrival Hour
+              <Input
+                aria-label="Next batch arrival hour"
+                aria-invalid={arrivalInvalid || undefined}
+                disabled={busy || !ready || !hasHistory || unavailable}
+                type="number"
+                min={snapshot.now}
+                step="any"
+                value={arrival}
+                onChange={(e) => setArrival(e.target.value)}
+              />
+            </Field>
           </div>
-        )}
+          <Button
+            variant="outline"
+            disabled={
+              busy ||
+              !ready ||
+              !hasHistory ||
+              unavailable ||
+              !arrival.trim() ||
+              arrivalInvalid ||
+              activeIsDraft
+            }
+            onClick={() =>
+              action(() => {
+                update(advance(project, arrivalHour));
+              })
+            }
+          >
+            Start Next Batch <ArrowUpRight size={14} />
+          </Button>
+        </div>
       </section>
       <Input
         ref={file}
@@ -198,11 +213,11 @@ export function ProjectControls() {
             try {
               replace(importProject(JSON.parse(await f.text())));
             } catch (e) {
-              setError(String(e));
+              setError(e instanceof Error ? e.message : String(e));
             }
           e.target.value = "";
         }}
       />
     </>
   );
-}
+});

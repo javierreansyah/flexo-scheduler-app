@@ -1,7 +1,7 @@
-import engineManifest from "../lib/engine-manifest.json";
+import engineManifest from "../lib/engine-manifest.json" with { type: "json" };
 
 import { expect, test } from "@playwright/test";
-import fixtures from "./native-fixtures.json";
+import fixtures from "./native-fixtures.json" with { type: "json" };
 for (const fixture of fixtures)
   test(`WASM matches native metrics: ${fixture.name}`, async ({ page }) => {
     await page.goto("/");

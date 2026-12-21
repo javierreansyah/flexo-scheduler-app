@@ -1,13 +1,18 @@
-"use client";
 import { normalizeHorizons, trackChanges } from "@/lib/horizons";
 import { initial, importProject, type Project } from "@/lib/model";
 import { get, set } from "idb-keyval";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type SetStateAction,
+} from "react";
 export function useProject() {
   const restoreFailed = useRef(false);
   const saves = useRef(Promise.resolve());
   const persisted = useRef<Project | null>(null);
-  function persist(next: Project) {
+  const persist = useCallback((next: Project) => {
     if (restoreFailed.current)
       return Promise.reject(
         Error(
@@ -26,14 +31,14 @@ export function useProject() {
         persisted.current = next;
       });
     return saves.current;
-  }
+  }, []);
   const [project, rawUpdate] = useState<Project>(() =>
-      normalizeHorizons(initial()),
-    ),
-    [ready, setReady] = useState(false),
-    [savedProject, setSavedProject] = useState<Project | null>(null),
-    [saveError, setSaveError] = useState(false),
-    [error, setError] = useState("");
+    normalizeHorizons(initial()),
+  );
+  const [ready, setReady] = useState(false);
+  const [savedProject, setSavedProject] = useState<Project | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
     get("flexo-project-v1")
       .then((v) => {
@@ -83,23 +88,26 @@ export function useProject() {
     return () => {
       current = false;
     };
-  }, [project, ready]);
+  }, [project, ready, persist]);
+
+  const replaceProject = useCallback((next: Project) => {
+    restoreFailed.current = false;
+    rawUpdate(normalizeHorizons(next));
+  }, []);
+  const update = useCallback((value: SetStateAction<Project>) => {
+    rawUpdate((previous) =>
+      trackChanges(
+        previous,
+        typeof value === "function" ? value(previous) : value,
+      ),
+    );
+  }, []);
 
   return {
     persist,
-    replaceProject: (next: Project) => {
-      restoreFailed.current = false;
-      rawUpdate(normalizeHorizons(next));
-    },
+    replaceProject,
     project,
-    update: (value: React.SetStateAction<Project>) => {
-      rawUpdate((previous) =>
-        trackChanges(
-          previous,
-          typeof value === "function" ? value(previous) : value,
-        ),
-      );
-    },
+    update,
     ready,
     savedProject,
     saveError,

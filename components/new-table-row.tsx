@@ -1,4 +1,3 @@
-"use client";
 import { useRef, useState } from "react";
 import { TableRow, TableCell } from "./ui/table";
 import { Input } from "./ui/input";
@@ -14,11 +13,13 @@ export type EntryColumn = {
 };
 export function NewTableRow({
   columns,
+  colorMap,
   selection = false,
   disabled,
   onCommit,
 }: {
   columns: EntryColumn[];
+  colorMap?: ReadonlyMap<string, string>;
   selection?: boolean;
   disabled: boolean;
   onCommit: (row: Record<string, string>) => string | null;
@@ -26,8 +27,9 @@ export function NewTableRow({
   const [draft, setDraft] = useState<Record<string, string>>({}),
     [error, setError] = useState("");
   const ref = useRef<HTMLTableRowElement>(null);
+  const hasDraft = Object.values(draft).some((value) => value.trim());
   function commit() {
-    if (disabled || !Object.values(draft).some((value) => value.trim())) return;
+    if (disabled || !hasDraft) return;
     const message = onCommit(draft);
     setError(message ?? "");
     if (!message) setDraft({});
@@ -37,10 +39,18 @@ export function NewTableRow({
       <TableRow
         ref={ref}
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) commit();
+          const target = event.relatedTarget as HTMLElement | null;
+          if (
+            target &&
+            (event.currentTarget.contains(target) ||
+              target.closest('[data-slot="ink-popup"]'))
+          ) {
+            return;
+          }
+          commit();
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             commit();
             ref.current?.querySelector<HTMLInputElement>("input")?.focus();
@@ -62,6 +72,7 @@ export function NewTableRow({
               <InkCombobox
                 label={"New " + column.label}
                 options={column.options}
+                colorMap={colorMap}
                 value={draft[column.key] ?? ""}
                 disabled={disabled}
                 onChange={(value) => {

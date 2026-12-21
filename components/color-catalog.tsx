@@ -1,4 +1,3 @@
-"use client";
 import {
   Table,
   TableHeader,
@@ -9,32 +8,39 @@ import {
   TableScroll,
   TableToolbar,
   TableFilter,
+  TableFooter,
 } from "@/components/ui/table";
 
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { NewTableRow } from "./new-table-row";
 import { AddEntryDialog } from "./add-entry-dialog";
-import { Trash2 } from "lucide-react";
 import type { InkColor } from "@/lib/colors";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 export function ColorCatalog({
   colors,
   used,
+  locked = false,
   disabled,
   onChange,
 }: {
   colors: InkColor[];
   used: Set<number>;
+  locked?: boolean;
   disabled: boolean;
   onChange: (colors: InkColor[]) => void;
 }) {
   const [query, setQuery] = useState("");
-  const filtered = colors.filter((c) =>
-    [c.name, c.hex].some((value) =>
-      value.toLowerCase().includes(query.toLowerCase()),
-    ),
-  );
+  const [error, setError] = useState("");
+  const normalizedQuery = query.toLowerCase();
+  const filtered = normalizedQuery
+    ? colors.filter((c) =>
+        [c.name, c.hex].some((value) =>
+          value.toLowerCase().includes(normalizedQuery),
+        ),
+      )
+    : colors;
   function addColor(row: Record<string, string>) {
     const name = row.name?.trim(),
       hex = row.hex ?? "#808080";
@@ -42,6 +48,7 @@ export function ColorCatalog({
       return "Enter a color name without commas.";
     if (colors.some((color) => color.name.toLowerCase() === name.toLowerCase()))
       return "Color names must be unique.";
+    setError("");
     onChange([
       ...colors,
       {
@@ -53,13 +60,14 @@ export function ColorCatalog({
     return null;
   }
   return (
-    <section>
+    <section className="input-panel">
       <TableToolbar>
         <TableFilter
           label="Search Colors"
           query={query}
           onQueryChange={setQuery}
           count={filtered.length}
+          totalCount={colors.length}
         />
         <div className="ml-auto">
           <AddEntryDialog
@@ -73,7 +81,15 @@ export function ColorCatalog({
           />
         </div>
       </TableToolbar>
-      <TableScroll>
+      {error && (
+        <p
+          className="mb-4 border border-destructive p-3 text-sm text-destructive"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+      <TableScroll label="Scrollable colors table">
         <Table variant="colors" aria-label="Colors">
           <TableHeader>
             <TableRow>
@@ -85,6 +101,15 @@ export function ColorCatalog({
             </TableRow>
           </TableHeader>
           <TableBody>
+            {filtered.length === 0 && query.trim() && (
+              <TableRow>
+                <TableCell colSpan={3}>
+                  <span className="text-muted-foreground">
+                    No matching colors.
+                  </span>
+                </TableCell>
+              </TableRow>
+            )}
             {filtered.map((c) => (
               <TableRow key={c.id}>
                 <TableCell>
@@ -94,13 +119,14 @@ export function ColorCatalog({
                     aria-label={`Swatch ${c.name}`}
                     value={c.hex}
                     disabled={disabled}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setError("");
                       onChange(
                         colors.map((x) =>
                           x.id === c.id ? { ...x, hex: e.target.value } : x,
                         ),
-                      )
-                    }
+                      );
+                    }}
                   />
                 </TableCell>
                 <TableCell>
@@ -110,11 +136,28 @@ export function ColorCatalog({
                     aria-label={`Color Name ${c.id}`}
                     defaultValue={c.name}
                     disabled={disabled}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      if (e.key === "Escape") {
+                        e.currentTarget.value = c.name;
+                        setError("");
+                      }
+                    }}
                     onBlur={(e) => {
                       const name = e.target.value.trim();
+                      if (name === c.name) {
+                        e.target.value = c.name;
+                        setError("");
+                        return;
+                      }
+                      if (!name || name.includes(",")) {
+                        e.target.value = c.name;
+                        setError(
+                          "Color rename reverted. Enter a color name without commas.",
+                        );
+                        return;
+                      }
                       if (
-                        !name ||
-                        name.includes(",") ||
                         colors.some(
                           (x) =>
                             x.id !== c.id &&
@@ -122,8 +165,12 @@ export function ColorCatalog({
                         )
                       ) {
                         e.target.value = c.name;
+                        setError(
+                          `Color rename reverted. "${name}" is already in use.`,
+                        );
                         return;
                       }
+                      setError("");
                       onChange(
                         colors.map((x) => (x.id === c.id ? { ...x, name } : x)),
                       );
@@ -141,9 +188,10 @@ export function ColorCatalog({
                         ? "This color is used by jobs or machine states"
                         : "Remove color"
                     }
-                    onClick={() =>
-                      onChange(colors.filter((x) => x.id !== c.id))
-                    }
+                    onClick={() => {
+                      setError("");
+                      onChange(colors.filter((x) => x.id !== c.id));
+                    }}
                   >
                     <Trash2 />
                   </Button>
@@ -161,6 +209,11 @@ export function ColorCatalog({
           </TableBody>
         </Table>
       </TableScroll>
+      <TableFooter>
+        {locked
+          ? "Color catalog locked. Create a new project to edit."
+          : `${colors.length} ${colors.length === 1 ? "color" : "colors"} in catalog`}
+      </TableFooter>
     </section>
   );
 }

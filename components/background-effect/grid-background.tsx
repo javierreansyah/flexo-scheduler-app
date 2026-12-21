@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef } from "react";
 import { afterTextPaint } from "./after-paint";
 import { DEFAULT_CONFIG } from "./config";

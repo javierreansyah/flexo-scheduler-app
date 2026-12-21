@@ -1,4 +1,3 @@
-﻿"use client";
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "./ui/button";
@@ -11,11 +10,13 @@ import type { EntryColumn } from "./new-table-row";
 export function AddEntryDialog({
   title,
   columns,
+  colorMap,
   disabled,
   onCommit,
 }: {
   title: string;
   columns: EntryColumn[];
+  colorMap?: ReadonlyMap<string, string>;
   disabled: boolean;
   onCommit: (values: Record<string, string>) => string | null;
 }) {
@@ -52,13 +53,18 @@ export function AddEntryDialog({
             }}
           >
             {columns.map((column) => (
-              <Field key={column.key} compact={column.type === "color"}>
-                {column.label}
+              <Field
+                key={column.key}
+                compact={column.type === "color"}
+                group={Boolean(column.options)}
+              >
+                {column.options ? <span>{column.label}</span> : column.label}
                 {column.options ? (
                   <InkCombobox
                     label={column.label}
                     variant="default"
                     options={column.options}
+                    colorMap={colorMap}
                     value={values[column.key] ?? ""}
                     disabled={disabled}
                     onChange={(value) =>

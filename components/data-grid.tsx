@@ -1,4 +1,3 @@
-"use client";
 import {
   Table,
   TableHeader,
@@ -11,11 +10,6 @@ import {
   TableFilter,
 } from "@/components/ui/table";
 
-import {
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -24,13 +18,19 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { InkCombobox } from "./ui/ink-combobox";
+
+const collator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
 function GridInput({
   value,
   onCommit,
   ...props
 }: Omit<React.ComponentProps<"input">, "value" | "onChange"> & {
   value: string;
-  onCommit: (value: string) => void;
+  onCommit: (value: string) => boolean | void;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -41,7 +41,10 @@ function GridInput({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
-        if (draft !== value) onCommit(draft);
+        if (draft !== value) {
+          const accepted = onCommit(draft);
+          if (accepted === false) setDraft(value);
+        }
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -53,10 +56,12 @@ function GridInput({
     />
   );
 }
-const features = tableFeatures({});
 export function DataGrid({
   rows,
   columns,
+  colorMap,
+  searchLabel = "Search Table",
+  scrollLabel = "Scrollable table",
   onChange,
   onDelete,
   onPasteCells,
@@ -67,8 +72,11 @@ export function DataGrid({
 }: {
   rows: Record<string, string>[];
   columns: EntryColumn[];
+  colorMap?: ReadonlyMap<string, string>;
+  searchLabel?: string;
+  scrollLabel?: string;
   onAppend?: (row: Record<string, string>) => string | null;
-  onChange: (i: number, key: string, value: string) => void;
+  onChange: (i: number, key: string, value: string) => boolean | void;
   onDelete: (i: number) => void;
   disabled?: boolean;
   toolbarActions?: React.ReactNode;
@@ -79,43 +87,47 @@ export function DataGrid({
   ) => void;
 }) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const selectionKey = JSON.stringify(
-    rows.map((r) => [r.id ?? r.name, r.status]),
+  const selectionKey = useMemo(
+    () => JSON.stringify(rows.map((r) => [r.id ?? r.name, r.status])),
+    [rows],
   );
   useEffect(() => setSelected(new Set()), [selectionKey]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("");
   const [descending, setDescending] = useState(false);
-  const data = useMemo(
-    () =>
-      rows
-        .map((r, i): Record<string, string> => ({ ...r, _index: String(i) }))
-        .filter((r) =>
-          Object.values(r).some((v) =>
-            v.toLowerCase().includes(query.toLowerCase()),
+  const data = useMemo(() => {
+    const normalizedQuery = query.toLowerCase();
+    const indexed = rows.map((row, index) => ({ row, index }));
+    const filtered = normalizedQuery
+      ? indexed.filter(({ row }) =>
+          Object.values(row).some((v) =>
+            v.toLowerCase().includes(normalizedQuery),
           ),
         )
-        .sort((a, b) =>
-          sort
-            ? (descending ? -1 : 1) *
-              ((a as Record<string, string>)[sort] ?? "").localeCompare(
-                (b as Record<string, string>)[sort] ?? "",
-                undefined,
-                { numeric: true },
-              )
-            : 0,
-        ),
-    [rows, query, sort, descending],
+      : indexed;
+    if (!sort) return filtered;
+    const direction = descending ? -1 : 1;
+    return [...filtered].sort(
+      (a, b) =>
+        direction * collator.compare(a.row[sort] ?? "", b.row[sort] ?? ""),
+    );
+  }, [rows, query, sort, descending]);
+  const selectable = useMemo(
+    () => data.filter((item) => item.row.status !== "Locked"),
+    [data],
   );
-  const helper = createColumnHelper<typeof features, Record<string, string>>();
-  const defs = useMemo(
-    () =>
-      helper.columns(
-        columns.map((c) => helper.accessor(c.key, { header: c.label })),
-      ),
-    [columns],
+  const selectedVisibleCount = useMemo(
+    () => selectable.filter((item) => selected.has(item.index)).length,
+    [selectable, selected],
   );
-  const table = useTable({ features, columns: defs, data });
+  const allSelected =
+    selectable.length > 0 && selectedVisibleCount === selectable.length;
+  const partiallySelected =
+    selectedVisibleCount > 0 && selectedVisibleCount < selectable.length;
+  const sortLabel = useMemo(
+    () => columns.find((c) => c.key === sort)?.label ?? "",
+    [columns, sort],
+  );
   const ref = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
     count: data.length,
@@ -123,22 +135,20 @@ export function DataGrid({
     estimateSize: () => 44,
     overscan: 8,
   });
-  const model = table.getRowModel().rows;
   return (
     <>
       <TableToolbar>
         <TableFilter
+          label={searchLabel}
           query={query}
           onQueryChange={setQuery}
           count={data.length}
+          totalCount={rows.length}
         />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {toolbarActions}
-        </div>
         {selected.size > 0 && (
           <Button
-            variant="ghost"
-            size="icon"
+            variant="destructive"
+            size="default"
             aria-label={`Delete ${selected.size} selected`}
             title={`Delete ${selected.size} selected`}
             disabled={disabled}
@@ -152,54 +162,75 @@ export function DataGrid({
             }}
           >
             <Trash2 />
+            <span>Delete ({selected.size})</span>
           </Button>
         )}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {toolbarActions}
+        </div>
       </TableToolbar>
-      <TableScroll ref={ref}>
+      <span className="sr-only" role="status" aria-live="polite">
+        {sortLabel
+          ? `Sorted by ${sortLabel}, ${descending ? "descending" : "ascending"}, ${data.length} rows.`
+          : ""}
+      </span>
+      <TableScroll ref={ref} label={scrollLabel}>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead variant="selection">
                 <Checkbox
                   aria-label="Select visible rows"
-                  disabled={disabled}
-                  checked={
-                    data.length > 0 &&
-                    data.every(
-                      (r) =>
-                        selected.has(Number(r._index)) || r.status === "Locked",
-                    )
-                  }
+                  disabled={disabled || selectable.length === 0}
+                  checked={allSelected}
+                  indeterminate={partiallySelected}
                   onCheckedChange={(checked) =>
                     setSelected(
                       checked
-                        ? new Set(
-                            data
-                              .filter((r) => r.status !== "Locked")
-                              .map((r) => Number(r._index)),
-                          )
+                        ? new Set(selectable.map((item) => item.index))
                         : new Set(),
                     )
                   }
                 />
               </TableHead>
               {columns.map((c) => (
-                <TableHead key={c.key}>
+                <TableHead
+                  key={c.key}
+                  aria-sort={
+                    sort === c.key
+                      ? descending
+                        ? "descending"
+                        : "ascending"
+                      : undefined
+                  }
+                >
                   <Button
                     variant="ghost"
                     size="header"
+                    aria-description="Sortable"
                     onClick={() => {
-                      setSort(c.key);
-                      setDescending(sort === c.key ? !descending : false);
+                      if (sort !== c.key) {
+                        setSort(c.key);
+                        setDescending(false);
+                      } else if (!descending) {
+                        setDescending(true);
+                      } else {
+                        setSort("");
+                        setDescending(false);
+                      }
                     }}
                   >
                     {c.label}{" "}
                     {sort === c.key &&
-                      (descending ? <ArrowDown /> : <ArrowUp />)}
+                      (descending ? (
+                        <ArrowDown aria-hidden="true" />
+                      ) : (
+                        <ArrowUp aria-hidden="true" />
+                      ))}
                   </Button>
                 </TableHead>
               ))}
-              <TableHead variant="actions" />
+              <TableHead variant="actions" aria-label="Actions" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -211,14 +242,21 @@ export function DataGrid({
                 } as React.CSSProperties
               }
             />
+            {data.length === 0 && query.trim() && (
+              <TableRow>
+                <TableCell colSpan={columns.length + 2}>
+                  <span className="text-muted-foreground">
+                    No matching rows.
+                  </span>
+                </TableCell>
+              </TableRow>
+            )}
             <>
               {virtual.getVirtualItems().map((item) => {
-                const row = model[item.index];
-                const original = row.original;
-                const i = Number(original._index);
+                const { row: original, index: i } = data[item.index];
                 const locked = original.status === "Locked";
                 return (
-                  <TableRow key={row.id}>
+                  <TableRow key={i} variant={locked ? "locked" : "default"}>
                     <TableCell variant="selection">
                       <Checkbox
                         aria-label={`Select row ${i + 1}`}
@@ -237,17 +275,18 @@ export function DataGrid({
                     {columns.map((c, col) => (
                       <TableCell
                         key={c.key}
+                        numeric={c.key === "quantity" || c.key === "arrival"}
                         onPaste={(e) => {
                           const text = e.clipboardData.getData("text");
                           if (!text.includes("\t") && !text.includes("\n"))
                             return;
                           e.preventDefault();
                           const cells: {
-                              i: number;
-                              key: string;
-                              value: string;
-                            }[] = [],
-                            append: Record<string, string>[] = [];
+                            i: number;
+                            key: string;
+                            value: string;
+                          }[] = [];
+                          const append: Record<string, string>[] = [];
                           text
                             .trimEnd()
                             .split(/\r?\n/)
@@ -256,22 +295,19 @@ export function DataGrid({
                               const values: Record<string, string> = {};
                               line.split("\t").forEach((value, ci) => {
                                 const column = columns[col + ci];
-                                if (
-                                  column &&
-                                  !["status", "arrival"].includes(column.key)
-                                ) {
+                                if (column && !column.readOnly) {
                                   if (target) {
-                                    const index = Number(target._index);
-                                    if (rows[index].status !== "Locked")
+                                    if (rows[target.index].status !== "Locked")
                                       cells.push({
-                                        i: index,
+                                        i: target.index,
                                         key: column.key,
                                         value,
                                       });
                                   } else values[column.key] = value;
                                 }
                               });
-                              if (!target) append.push(values);
+                              if (!target && Object.keys(values).length > 0)
+                                append.push(values);
                             });
                           if (disabled) return;
                           setSelected(new Set());
@@ -280,10 +316,15 @@ export function DataGrid({
                             cells.forEach((c) => onChange(c.i, c.key, c.value));
                         }}
                       >
-                        {c.options ? (
+                        {c.readOnly ? (
+                          <span className="text-sm text-muted-foreground">
+                            {original[c.key] ?? "—"}
+                          </span>
+                        ) : c.options ? (
                           <InkCombobox
                             label={`${c.label} row ${i + 1}`}
                             options={c.options}
+                            colorMap={colorMap}
                             value={original[c.key] ?? ""}
                             disabled={disabled || locked}
                             onChange={(value) => onChange(i, c.key, value)}
@@ -291,12 +332,7 @@ export function DataGrid({
                         ) : (
                           <GridInput
                             aria-label={`${c.label} row ${i + 1}`}
-                            disabled={
-                              disabled ||
-                              locked ||
-                              c.key === "status" ||
-                              c.key === "arrival"
-                            }
+                            disabled={disabled || locked}
                             value={original[c.key] ?? ""}
                             onCommit={(value) => onChange(i, c.key, value)}
                           />
@@ -307,7 +343,11 @@ export function DataGrid({
                       <Button
                         variant="ghost"
                         size="icon"
-                        title={`Delete row ${i + 1}`}
+                        title={
+                          locked
+                            ? "Locked row cannot be deleted"
+                            : `Delete row ${i + 1}`
+                        }
                         aria-label={`Delete row ${i + 1}`}
                         disabled={disabled || locked}
                         onClick={() => {
@@ -338,6 +378,7 @@ export function DataGrid({
             {onAppend && (
               <NewTableRow
                 columns={columns}
+                colorMap={colorMap}
                 selection
                 disabled={disabled}
                 onCommit={onAppend}

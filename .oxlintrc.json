@@ -2,11 +2,10 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "jsPlugins": ["@shadcn/lint"],
   "ignorePatterns": [
-    ".next/**",
+    ".astro/**",
     "out/**",
     "public/**",
     "test-results/**",
-    "next-env.d.ts",
     "engine/dist/**",
     "node-compile-cache/**",
     "playwright-transform-cache/**"

@@ -289,11 +289,11 @@ test("schedule is visible and follows machine changes before optimization", asyn
   const schedule = page.getByRole("region", { name: "Schedule timeline" });
   await expect(schedule).toBeVisible();
   await expect(page.locator('[data-slot="metrics"] strong')).toHaveText([
-    "0.00",
-    "0.00h",
-    "0.00h",
-    "0.00h",
-    "0.00s",
+    "—",
+    "—",
+    "—",
+    "—",
+    "—",
   ]);
   await page.getByRole("tab", { name: "Table", exact: true }).click();
   await expect(schedule).toBeHidden();

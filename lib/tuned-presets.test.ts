@@ -4,7 +4,9 @@ import { example, importProject, parameters } from "./model";
 
 test("calibrated presets stay unchanged", () => {
   const presets = [10, 30, 50, 100].map((size) =>
-    ["low", "medium", "high"].map((preset) => parameters(size, preset)),
+    (["low", "medium", "high"] as const).map((preset) =>
+      parameters(size, preset),
+    ),
   );
   expect(presets).toMatchSnapshot();
 });

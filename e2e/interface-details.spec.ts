@@ -74,7 +74,9 @@ for (const { width, hasTouch } of [
         .all())
         await expect(surface).toHaveCSS("scrollbar-width", "none");
       await page.getByRole("tab", { name: "Changeovers" }).click();
-      const scroll = page.getByRole("region", { name: "Scrollable table" });
+      const scroll = page.getByRole("region", {
+        name: "Scrollable changeover matrix",
+      });
       await expect(scroll).toHaveCSS("scrollbar-width", "none");
       await expect(
         page.getByRole("tablist", { name: "Production inputs" }),

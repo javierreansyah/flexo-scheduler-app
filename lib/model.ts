@@ -2,9 +2,9 @@ import { validParameters } from "./validation";
 import { activeNode, selectedResult } from "./horizons";
 import { transitionTimes, validateTransitionTimes } from "./transition-times";
 import { starterColors } from "./colors";
-import industry from "./industry.json";
+import industry from "./industry.json" with { type: "json" };
 import { inkCostMatrix } from "./ink-costs";
-import profiles from "./profiles.json";
+import profiles from "./profiles.json" with { type: "json" };
 export type Job = {
   id: string;
   quantity: number;
@@ -65,11 +65,18 @@ export type Project = {
   seed: string;
   view?: { mode: string; shift: number; scale: number };
 };
-export function parameters(n: number, preset = "medium"): Parameters {
+const PROFILES = profiles as Record<
+  string,
+  Record<Exclude<Project["preset"], "custom">, Parameters>
+>;
+export function parameters(
+  n: number,
+  preset: Exclude<Project["preset"], "custom"> = "medium",
+): Parameters {
   const size = [10, 30, 50, 100].sort(
     (a, b) => Math.abs(a - n) - Math.abs(b - n) || b - a,
   )[0];
-  return (profiles as any)[size][preset];
+  return PROFILES[size][preset];
 }
 export function initial(): Project {
   const times = transitionTimes(

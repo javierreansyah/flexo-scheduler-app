@@ -1,4 +1,3 @@
-"use client";
 import { useState, type RefObject } from "react";
 import {
   Dialog,
@@ -22,8 +21,8 @@ export function GenerationDialog({
   onOpenChange: (open: boolean) => void;
   trigger: RefObject<HTMLElement | null>;
 }) {
-  const [count, setCount] = useState(kind === "jobs" ? "" : "3"),
-    [error, setError] = useState("");
+  const [count, setCount] = useState(kind === "jobs" ? "" : "3");
+  const [error, setError] = useState("");
   const {
     project,
     snapshot,
@@ -36,15 +35,24 @@ export function GenerationDialog({
     physicalLocked,
   } = useWorkspace();
   const disabled = busy || !ready || (kind === "machines" && physicalLocked);
+  const maxCount = kind === "jobs" ? 10000 : 100;
+  const parsed = Number(count);
+  const countInvalid =
+    count !== "" &&
+    (!Number.isInteger(parsed) || parsed < 1 || parsed > maxCount);
   const canGenerate =
     !disabled &&
-    Number.isInteger(Number(count)) &&
     count !== "" &&
-    Number(count) >= 1 &&
-    Number(count) <= (kind === "jobs" ? 10000 : 100) &&
+    !countInvalid &&
     (kind !== "jobs" || colors.length > 0);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setError("");
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent finalFocus={trigger}>
         <DialogTitle>
           Generate {kind === "jobs" ? "Jobs" : "Machines"}
@@ -58,12 +66,20 @@ export function GenerationDialog({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!canGenerate) return;
+            if (disabled) return;
+            if (!canGenerate) {
+              setError(
+                kind === "jobs" && colors.length === 0
+                  ? "Add at least one color to the catalog first."
+                  : `Enter a whole number between 1 and ${maxCount.toLocaleString()}.`,
+              );
+              return;
+            }
             try {
               if (kind === "jobs")
                 appendJobs(
                   randomJobs(
-                    Number(count),
+                    parsed,
                     Number(project.seed),
                     snapshot.now,
                     "B" + history.length + "-" + snapshot.jobs.length + "-",
@@ -71,16 +87,10 @@ export function GenerationDialog({
                   ),
                 );
               else {
-                if (
-                  !Number.isInteger(Number(count)) ||
-                  Number(count) < 1 ||
-                  Number(count) > 100
-                )
-                  throw Error("Generate 1–100 machines");
                 const rng = random(Number(project.seed));
                 changeSnapshot({
                   machines: Object.fromEntries(
-                    Array.from({ length: Number(count) }, (_, i) => [
+                    Array.from({ length: parsed }, (_, i) => [
                       "Machine " + (i + 1),
                       Math.round(
                         [112, 224, 175][Math.floor(rng() * 3)] *
@@ -95,26 +105,35 @@ export function GenerationDialog({
               setError("");
               onOpenChange(false);
             } catch (error) {
-              setError(String(error));
+              setError(error instanceof Error ? error.message : String(error));
             }
           }}
         >
           <Field>
-            Count
+            Count (1–{maxCount.toLocaleString()})
             <Input
               aria-label={
                 kind === "jobs" ? "Jobs to generate" : "Machines to generate"
               }
+              aria-invalid={countInvalid || undefined}
               type="number"
               required
               min={1}
-              max={kind === "jobs" ? 10000 : 100}
+              max={maxCount}
               placeholder="Count"
               value={count}
-              onChange={(e) => setCount(e.target.value)}
+              onChange={(e) => {
+                setCount(e.target.value);
+                setError("");
+              }}
               disabled={disabled}
             />
           </Field>
+          {countInvalid && (
+            <p className="text-xs text-destructive">
+              Enter a whole number between 1 and {maxCount.toLocaleString()}.
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -128,7 +147,11 @@ export function GenerationDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!canGenerate}>
+            <Button
+              type="submit"
+              variant={kind === "machines" ? "destructive" : "default"}
+              disabled={!canGenerate}
+            >
               Generate {kind === "jobs" ? "Jobs" : "Machines"}
             </Button>
           </div>

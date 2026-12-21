@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="app/icon.svg" width="100" alt="Flexo Scheduler icon" />
+  <img src="public/icon.svg" width="100" alt="Flexo Scheduler icon" />
   <h1>Flexo Scheduler</h1>
   <p>Shape your production schedule, right in your browser.</p>
 </div>
@@ -47,7 +47,7 @@ The first WebAssembly setup downloads and activates Emscripten SDK 6.0.13.
    pnpm dev
    ```
 
-3. Open [http://localhost:3000](http://localhost:3000).
+3. Open [http://localhost:4321](http://localhost:4321).
 
 Development and production builds install the WASM toolchain automatically when
 needed, then compile the optimizer. No API
@@ -81,9 +81,10 @@ also need browser-specific runtime checks before adoption.
 
 ## 🛠️ Built with
 
-- [Next.js](https://nextjs.org/), [React](https://react.dev/), and TypeScript
-- [Tailwind CSS](https://tailwindcss.com/) and [shadcn/ui](https://ui.shadcn.com/)
-- [TanStack Table](https://tanstack.com/table) and TanStack Virtual
+- [Astro](https://astro.build/), [React](https://react.dev/), and TypeScript
+- [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/),
+  and [Base UI](https://base-ui.com/)
+- [TanStack Virtual](https://tanstack.com/virtual)
 - C++ simulated annealing, [Emscripten](https://emscripten.org/), WebAssembly,
   and Web Workers
 - [Cloudflare Workers static assets](https://developers.cloudflare.com/workers/static-assets/) for static hosting
@@ -92,7 +93,7 @@ also need browser-specific runtime checks before adoption.
 
 | Directory    | Purpose                                                      |
 | ------------ | ------------------------------------------------------------ |
-| `app`        | Next.js pages, theme, and bundled fonts                      |
+| `src`        | Astro page shell, static header/footer, and theme styles     |
 | `components` | Workspace panels, tables, timeline, and shared controls      |
 | `hooks`      | Project persistence and optimizer lifecycle                  |
 | `lib`        | Project model, CSV handling, presets, and scheduling helpers |

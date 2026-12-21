@@ -1,4 +1,3 @@
-"use client";
 import type { CSSProperties } from "react";
 import type { Project } from "@/lib/model";
 import { Button } from "./button";
@@ -14,36 +13,28 @@ export function HorizonGraph({
   onSelect: (id: string) => void;
 }) {
   const nodes = project.horizons!.nodes;
+  const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const times = [...new Set(nodes.map((n) => n.state.snapshot.now))].sort(
     (a, b) => a - b,
   );
-  const positions = new Map(
-    nodes.map((n) => [
-      n.id,
-      {
-        x: times.indexOf(n.state.snapshot.now) * 240,
-        y:
-          nodes
-            .filter((x) => x.state.snapshot.now === n.state.snapshot.now)
-            .findIndex((x) => x.id === n.id) *
-            64 +
-          64,
-      },
-    ]),
-  );
-  const height =
-    Math.max(
-      ...times.map(
-        (t) => nodes.filter((n) => n.state.snapshot.now === t).length,
-      ),
-    ) *
-      64 +
-    96;
+  const timeIndex = new Map(times.map((t, i) => [t, i]));
+  const columnCounts = new Map<number, number>();
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const n of nodes) {
+    const time = n.state.snapshot.now;
+    const row = columnCounts.get(time) ?? 0;
+    columnCounts.set(time, row + 1);
+    positions.set(n.id, {
+      x: timeIndex.get(time)! * 240,
+      y: row * 64 + 64,
+    });
+  }
+  const height = Math.max(0, ...columnCounts.values()) * 64 + 96;
   const ancestors = new Set<string>();
-  let current = nodes.find((n) => n.id === project.horizons!.active);
+  let current = nodesById.get(project.horizons!.active);
   while (current) {
     ancestors.add(current.id);
-    current = nodes.find((n) => n.id === current!.parent);
+    current = current.parent ? nodesById.get(current.parent) : undefined;
   }
   return (
     <div
@@ -72,8 +63,8 @@ export function HorizonGraph({
                 Number(ancestors.has(a.id)) - Number(ancestors.has(b.id)),
             )
             .map((n) => {
-              const a = positions.get(n.parent ?? ""),
-                b = positions.get(n.id)!;
+              const a = n.parent ? positions.get(n.parent) : undefined;
+              const b = positions.get(n.id)!;
               return a ? (
                 <path
                   key={n.id}
@@ -106,6 +97,16 @@ export function HorizonGraph({
         ))}
         {nodes.map((n) => {
           const pos = positions.get(n.id)!;
+          const fullLabel = labels.get(n.id) ?? "";
+          const shortLabel =
+            n.result === undefined
+              ? "Draft"
+              : (fullLabel.split(" · ").at(-1) ?? fullLabel);
+          const res =
+            n.result !== undefined ? project.history[n.result] : undefined;
+          const summary = res
+            ? `${fullLabel} · Makespan ${res.makespan.toFixed(2)}h · Fitness ${res.fitness.toFixed(2)}`
+            : fullLabel;
           return (
             <div
               key={n.id}
@@ -123,13 +124,14 @@ export function HorizonGraph({
                 }
                 disabled={disabled}
                 aria-pressed={n.id === project.horizons!.active}
-                aria-label={labels.get(n.id)}
+                aria-label={fullLabel}
+                title={summary}
                 onClick={() => onSelect(n.id)}
               >
-                {n.result === undefined
-                  ? "Draft"
-                  : labels.get(n.id)?.split(" · ").at(-1)}
-                {n.unavailable ? " · view only" : ""}
+                <span className="truncate">
+                  {shortLabel}
+                  {n.unavailable ? " · view only" : ""}
+                </span>
               </Button>
             </div>
           );

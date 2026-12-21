@@ -1,4 +1,3 @@
-"use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle, Play } from "lucide-react";
 import { randomGlitch } from "../background-effect/random-glitch";
@@ -139,7 +138,6 @@ export function OptimizeButton({
         }}
         onPointerUp={() => setHeld(false)}
         onPointerCancel={() => setHeld(false)}
-        onContextMenu={(event) => event.preventDefault()}
         onFocus={(event) =>
           setFocused(event.currentTarget.matches(":focus-visible"))
         }
@@ -173,6 +171,11 @@ export function OptimizeButton({
           {busy ? `Cancel · ${Math.round(progress * 100)}%` : "Optimize"}
         </span>
       </Button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {busy
+          ? `Optimizing schedule, ${Math.round(progress * 100)} percent complete.`
+          : ""}
+      </span>
     </div>
   );
 }

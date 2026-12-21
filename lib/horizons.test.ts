@@ -111,3 +111,21 @@ test("deleting a draft preserves sibling work and removes no results", () => {
   expect(next.history).toEqual(p.history);
   expect(next.horizons!.nodes.some((n) => n.id === draft)).toBe(false);
 });
+test("trackChanges skips cloning for view-only updates and nodeLabels numbers per horizon", () => {
+  let p = normalizeHorizons(initial());
+  p = commitResult(p, result(p));
+  p = commitResult(p, result(p));
+  p = trackChanges(p, { ...p, snapshot: { ...p.snapshot, now: 2 } });
+  p = commitResult(p, result(p));
+  p = trackChanges(p, { ...p, seed: "7" });
+  const viewChanged = { ...p, view: { mode: "scroll", shift: 0, scale: 120 } };
+  const tracked = trackChanges(p, viewChanged);
+  expect(tracked).toBe(viewChanged);
+  expect(tracked.horizons).toBe(p.horizons);
+  expect([...nodeLabels(p).values()]).toEqual([
+    "Horizon 0h · C1",
+    "Horizon 0h · C2",
+    "Horizon 2h · C1",
+    "Horizon 2h · Draft",
+  ]);
+});

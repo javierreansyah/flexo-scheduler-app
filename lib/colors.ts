@@ -26,15 +26,20 @@ export function projectColors(p: Project): InkColor[] {
     if (Number.isInteger(id) && id > 0 && !map.has(id))
       map.set(id, {
         id,
-        name: `Color ${String.fromCharCode(64 + id)}`,
+        name:
+          id <= 26 ? `Color ${String.fromCharCode(64 + id)}` : `Color ${id}`,
         hex: "#808080",
       });
   return [...map.values()];
 }
 export function colorNames(ids: number[], colors: InkColor[]) {
-  return ids
-    .map((id) => colors.find((c) => c.id === id)?.name ?? String(id))
-    .join(", ");
+  if (ids.length <= 2) {
+    return ids
+      .map((id) => colors.find((c) => c.id === id)?.name ?? String(id))
+      .join(", ");
+  }
+  const byId = new Map(colors.map((c) => [c.id, c.name]));
+  return ids.map((id) => byId.get(id) ?? String(id)).join(", ");
 }
 export function parseColors(value: string, colors: InkColor[]) {
   if (

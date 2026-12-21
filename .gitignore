@@ -1,6 +1,6 @@
 # Dependencies, builds, and local toolchains
 /node_modules/
-/.next/
+/.astro/
 /out/
 /.toolchains/
 /.wrangler/

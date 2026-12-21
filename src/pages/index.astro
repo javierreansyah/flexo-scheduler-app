@@ -1,0 +1,33 @@
+---
+import { Font } from "astro:assets";
+import AppFooter from "../components/AppFooter.astro";
+import AppHeader from "../components/AppHeader.astro";
+import Workspace from "@/components/workspace";
+import "../styles/globals.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flexo | Scheduling workspace</title>
+    <meta
+      name="description"
+      content="Private, local production scheduling. Powered by simulated annealing."
+    />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <Font cssVariable="--font-source-sans" preload={[{ style: "normal" }]} />
+    <Font cssVariable="--font-lora" preload={[{ style: "normal" }]} />
+  </head>
+  <body>
+    <a href="#workspace" class="skip-link">
+      Skip to workspace
+    </a>
+    <AppHeader />
+    <main>
+      <Workspace client:load />
+    </main>
+    <AppFooter />
+  </body>
+</html>

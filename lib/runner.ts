@@ -1,6 +1,6 @@
 import { validParameters } from "./validation";
-import engineManifest from "./engine-manifest.json";
-import { Parameters, Result, Snapshot } from "./model";
+import engineManifest from "./engine-manifest.json" with { type: "json" };
+import type { Parameters, Result, Snapshot } from "./model";
 export function run(
   snapshot: Snapshot,
   parameters: Parameters,
@@ -19,12 +19,12 @@ export function run(
   const promise = new Promise<Result>((resolve, reject) => {
     rejectRun = reject;
     const begin = performance.now();
-    let next = 0,
-      done = 0;
-    const portions = Array(parameters.starts).fill(0);
-    const results: any[] = [];
-    const n = snapshot.jobs.length,
-      m = Object.keys(snapshot.machines).length;
+    let next = 0;
+    let done = 0;
+    const portions = Array<number>(parameters.starts).fill(0);
+    const results: Result[] = [];
+    const n = snapshot.jobs.length;
+    const m = Object.keys(snapshot.machines).length;
     const batches = new Set(snapshot.jobs.map((j) => j.arrival_time)).size;
     const patterns =
       new Set(
@@ -44,6 +44,8 @@ export function run(
       Math.max(1, (navigator.hardwareConcurrency || 2) - 1),
     );
     function fail(e: Error) {
+      if (cancelled) return;
+      cancelled = true;
       workers.forEach((w) => w.terminate());
       reject(e);
     }

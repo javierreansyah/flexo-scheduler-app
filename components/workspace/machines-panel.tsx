@@ -1,4 +1,4 @@
-"use client";
+import { useMemo } from "react";
 import { TableFooter } from "@/components/ui/table";
 
 import { colorNames, parseColors } from "@/lib/colors";
@@ -21,15 +21,40 @@ export function MachinesPanel() {
     snapshot,
     physicalLocked,
     colors,
+    colorMap,
     changeSnapshot,
     action,
   } = useWorkspace();
-  const rows = Object.entries(snapshot.machines).map(([name, rate]) => ({
-    name,
-    rate: String(rate),
-    available: String(snapshot.machine_states?.[name]?.available_time ?? 0),
-    inks: colorNames(snapshot.machine_states?.[name]?.inks ?? [], colors),
-  }));
+  const colorNamesList = useMemo(
+    () => colors.map((color) => color.name),
+    [colors],
+  );
+  const rows = useMemo(
+    () =>
+      Object.entries(snapshot.machines).map(([name, rate]) => ({
+        name,
+        rate: String(rate),
+        available: String(snapshot.machine_states?.[name]?.available_time ?? 0),
+        inks: colorNames(snapshot.machine_states?.[name]?.inks ?? [], colors),
+      })),
+    [snapshot.machines, snapshot.machine_states, colors],
+  );
+  const columns = useMemo(
+    () =>
+      machineColumns.map((column) =>
+        column.key === "inks" ? { ...column, options: colorNamesList } : column,
+      ),
+    [colorNamesList],
+  );
+  const dialogColumns = useMemo(
+    () => [
+      { key: "name", label: "Machine" },
+      { key: "rate", label: "Pieces / min", type: "number" as const },
+      { key: "available", label: "Available (h)", type: "number" as const },
+      { key: "inks", label: "Initial Inks", options: colorNamesList },
+    ],
+    [colorNamesList],
+  );
   function commitCells(
     cells: { i: number; key: string; value: string }[],
     append: Record<string, string>[] = [],
@@ -69,6 +94,7 @@ export function MachinesPanel() {
     });
   }
   function removeMachines(indices: number[]) {
+    if (indices.length === 0) return;
     const machines = Object.fromEntries(
       Object.entries(snapshot.machines).filter((_, i) => !indices.includes(i)),
     );
@@ -82,10 +108,10 @@ export function MachinesPanel() {
     });
   }
   function addMachine(row: Record<string, string>) {
-    const name = row.name?.trim(),
-      rate = Number(row.rate),
-      available = Number(row.available ?? 0),
-      inks = parseColors(row.inks ?? "", colors);
+    const name = row.name?.trim();
+    const rate = Number(row.rate);
+    const available = Number(row.available ?? 0);
+    const inks = parseColors(row.inks ?? "", colors);
     if (!name || !Number.isFinite(rate) || rate <= 0)
       return "Enter a machine name and a positive rate.";
     if (name in snapshot.machines) return "Machine names must be unique.";
@@ -110,20 +136,14 @@ export function MachinesPanel() {
   return (
     <>
       <DataGrid
+        searchLabel="Search Machines"
+        scrollLabel="Scrollable machines table"
         toolbarActions={
           <>
             <AddEntryDialog
               title="Add Machine"
-              columns={[
-                { key: "name", label: "Machine" },
-                { key: "rate", label: "Pieces / min", type: "number" },
-                { key: "available", label: "Available (h)", type: "number" },
-                {
-                  key: "inks",
-                  label: "Initial Inks",
-                  options: colors.map((color) => color.name),
-                },
-              ]}
+              columns={dialogColumns}
+              colorMap={colorMap}
               disabled={busy || !ready || physicalLocked}
               onCommit={addMachine}
             />
@@ -131,7 +151,8 @@ export function MachinesPanel() {
           </>
         }
         rows={rows}
-        columns={machineColumns}
+        columns={columns}
+        colorMap={colorMap}
         onAppend={addMachine}
         onDeleteMany={removeMachines}
         onPasteCells={(cells, append) =>
@@ -143,11 +164,11 @@ export function MachinesPanel() {
           action(() => commitCells([{ i, key, value }]))
         }
       />
-      {physicalLocked && (
-        <TableFooter>
-          Equipment locked. Create a new project to edit.
-        </TableFooter>
-      )}
+      <TableFooter>
+        {physicalLocked
+          ? "Equipment locked. Create a new project to edit."
+          : `${rows.length} ${rows.length === 1 ? "machine" : "machines"} configured`}
+      </TableFooter>
     </>
   );
 }

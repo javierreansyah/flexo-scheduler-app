@@ -4,6 +4,7 @@ import {
   inkCostMatrix,
   inkLabels,
   isIndustryInkMatrix,
+  sameMatrix,
 } from "./ink-costs";
 import { initial } from "./model";
 describe("industry ink matrix", () => {
@@ -37,5 +38,17 @@ describe("industry ink matrix", () => {
     expect(matrix.empty["12"]).toBe(0);
     expect(matrix["12"].empty).toBe(1);
     expect(isIndustryInkMatrix(matrix)).toBe(false);
+  });
+  it("compares matrices structurally regardless of key order", () => {
+    expect(sameMatrix(undefined, undefined)).toBe(true);
+    expect(sameMatrix(undefined, { empty: { empty: 0 } })).toBe(false);
+    const a = { empty: { empty: 0, "1": 0 }, "1": { empty: 1, "1": 0 } };
+    const b = { "1": { "1": 0, empty: 1 }, empty: { "1": 0, empty: 0 } };
+    const c = { empty: { empty: 0, "1": 0 }, "1": { empty: 2, "1": 0 } };
+    const d = { empty: { empty: 0 } };
+    expect(sameMatrix(a, a)).toBe(true);
+    expect(sameMatrix(a, b)).toBe(true);
+    expect(sameMatrix(a, c)).toBe(false);
+    expect(sameMatrix(a, d)).toBe(false);
   });
 });

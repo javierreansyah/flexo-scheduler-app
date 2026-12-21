@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Table,
   TableHeader,
@@ -10,8 +8,10 @@ import {
   TableScroll,
   TableToolbar,
   TableFilter,
+  TableFooter,
 } from "@/components/ui/table";
 
+import type { InkColor } from "@/lib/colors";
 import { transitionTimes } from "@/lib/transition-times";
 import {
   Select,
@@ -21,10 +21,12 @@ import {
   SelectItem,
 } from "./ui/select";
 import type { Snapshot } from "@/lib/model";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-function TimeCell({
+const TimeCell = memo(function TimeCell({
+  fromId,
+  toId,
   from,
   to,
   value,
@@ -34,11 +36,13 @@ function TimeCell({
   unit,
 }: {
   unit: "minutes" | "hours";
+  fromId: string;
+  toId: string;
   from: string;
   to: string;
   value: number;
   disabled: boolean;
-  onCommit: (value: number) => void;
+  onCommit: (fromId: string, toId: string, value: number) => void;
   onError: (message: string) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
@@ -49,7 +53,7 @@ function TimeCell({
       aria-label={`Transition time ${from} to ${to} (${unit})`}
       inputMode="decimal"
       value={draft}
-      disabled={disabled || from === to}
+      disabled={disabled || fromId === toId}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
         const next = Number(draft);
@@ -66,7 +70,7 @@ function TimeCell({
           return;
         }
         onError("");
-        if (next !== value) onCommit(next);
+        if (next !== value) onCommit(fromId, toId, next);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -74,61 +78,96 @@ function TimeCell({
       }}
     />
   );
-}
+});
 export function TransitionTimeMatrix({
   snapshot,
+  locked = false,
   disabled,
   onChange,
   colors,
 }: {
-  colors: import("@/lib/colors").InkColor[];
+  colors: InkColor[];
   snapshot: Snapshot;
+  locked?: boolean;
   disabled: boolean;
   onChange: (costs: NonNullable<Snapshot["transition_times"]>) => void;
 }) {
-  const labels = ["empty", ...colors.map((c) => String(c.id))],
-    matrix = transitionTimes(labels, snapshot),
-    defaults = transitionTimes(labels, { setup_time: 0.75 });
+  const labels = useMemo(
+    () => ["empty", ...colors.map((c) => String(c.id))],
+    [colors],
+  );
+  const colorById = useMemo(
+    () => new Map(colors.map((c) => [String(c.id), c])),
+    [colors],
+  );
+  const matrix = useMemo(
+    () => transitionTimes(labels, snapshot),
+    [labels, snapshot],
+  );
+  const defaults = useMemo(
+    () => transitionTimes(labels, { setup_time: 0.75 }),
+    [labels],
+  );
   const [unit, setUnit] = useState<"minutes" | "hours">("minutes");
   const factor = unit === "minutes" ? 60 : 1;
   const [error, setError] = useState("");
-  const name = (id: string) =>
-    id === "empty"
-      ? "Empty"
-      : (colors.find((c) => String(c.id) === id)?.name ?? id);
+  const name = useCallback(
+    (id: string) =>
+      id === "empty" ? "Empty" : (colorById.get(id)?.name ?? id),
+    [colorById],
+  );
   const [query, setQuery] = useState("");
-  const visibleRows = labels.filter((id) =>
-    name(id).toLowerCase().includes(query.toLowerCase()),
+  const visibleRows = useMemo(() => {
+    const normalizedQuery = query.toLowerCase();
+    return normalizedQuery
+      ? labels.filter((id) => name(id).toLowerCase().includes(normalizedQuery))
+      : labels;
+  }, [labels, name, query]);
+  const matrixRef = useRef(matrix);
+  matrixRef.current = matrix;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const handleCommit = useCallback(
+    (fromId: string, toId: string, nextValue: number) => {
+      const current = matrixRef.current;
+      onChangeRef.current({
+        ...current,
+        [fromId]: { ...current[fromId], [toId]: nextValue / factor },
+      });
+    },
+    [factor],
   );
   return (
-    <section>
+    <section className="input-panel">
       <TableToolbar>
         <TableFilter
           label="Search Transitions"
           query={query}
           onQueryChange={setQuery}
+          count={visibleRows.length}
+          totalCount={labels.length}
         />
-        <div className="ml-auto w-32">
-          <Select
-            value={unit}
-            items={[
-              { value: "minutes", label: "Minutes" },
-              { value: "hours", label: "Hours" },
-            ]}
-            onValueChange={(value) => {
-              if (value) setUnit(value);
-            }}
-          >
-            <SelectTrigger aria-label="Transition time unit">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="minutes">Minutes</SelectItem>
-              <SelectItem value="hours">Hours</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="w-full sm:w-auto">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="w-28 sm:w-32">
+            <Select
+              value={unit}
+              items={[
+                { value: "minutes", label: "Minutes" },
+                { value: "hours", label: "Hours" },
+              ]}
+              onValueChange={(value) => {
+                if (value) setUnit(value);
+              }}
+            >
+              <SelectTrigger aria-label="Transition time unit">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="minutes">Minutes</SelectItem>
+                <SelectItem value="hours">Hours</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             variant="outline"
             disabled={disabled}
@@ -150,79 +189,102 @@ export function TransitionTimeMatrix({
           {error}
         </p>
       )}
-      <TableScroll variant="matrix">
+      <TableScroll variant="matrix" label="Scrollable changeover matrix">
         <Table variant="matrix" aria-label="Ink transition time matrix">
           <TableHeader>
             <TableRow>
               <TableHead variant="matrix-label" scope="col">
-                From / To
+                From / To ({unit === "minutes" ? "min" : "h"})
               </TableHead>
-              {labels.map((to) => (
-                <TableHead scope="col" key={to}>
-                  {name(to)}
-                </TableHead>
-              ))}
+              {labels.map((to) => {
+                const toColor = to !== "empty" ? colorById.get(to) : undefined;
+                return (
+                  <TableHead scope="col" key={to}>
+                    <span className="inline-flex items-center gap-1.5">
+                      {toColor && (
+                        <Input
+                          variant="indicator"
+                          type="color"
+                          value={toColor.hex}
+                          disabled
+                          aria-hidden="true"
+                          tabIndex={-1}
+                        />
+                      )}
+                      {name(to)}
+                    </span>
+                  </TableHead>
+                );
+              })}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visibleRows.map((from) => (
-              <TableRow key={from}>
-                <TableHead variant="matrix-label" scope="row">
-                  <span className="flex items-center gap-2">
-                    {from !== "empty" && (
-                      <Input
-                        variant="indicator"
-                        type="color"
-                        value={
-                          colors.find((color) => String(color.id) === from)?.hex
-                        }
-                        disabled
-                        aria-hidden="true"
-                        tabIndex={-1}
-                      />
-                    )}
-                    {name(from)}
+            {visibleRows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={labels.length + 1}>
+                  <span className="text-muted-foreground">
+                    No matching colors.
                   </span>
-                </TableHead>
-                {labels.map((to) => (
-                  <TableCell
-                    variant="matrix"
-                    key={to}
-                    data-custom={matrix[from][to] !== defaults[from][to]}
-                  >
-                    <TimeCell
-                      key={unit}
-                      unit={unit}
-                      from={name(from)}
-                      to={name(to)}
-                      value={Number(
-                        (matrix[from][to] * factor).toPrecision(12),
-                      )}
-                      disabled={disabled}
-                      onError={setError}
-                      onCommit={(value) =>
-                        onChange({
-                          ...matrix,
-                          [from]: { ...matrix[from], [to]: value / factor },
-                        })
-                      }
-                    />
-                  </TableCell>
-                ))}
+                </TableCell>
               </TableRow>
-            ))}
+            )}
+            {visibleRows.map((from) => {
+              const fromColor =
+                from !== "empty" ? colorById.get(from) : undefined;
+              const fromName = name(from);
+              return (
+                <TableRow key={from}>
+                  <TableHead variant="matrix-label" scope="row">
+                    <span className="flex items-center gap-2">
+                      {fromColor && (
+                        <Input
+                          variant="indicator"
+                          type="color"
+                          value={fromColor.hex}
+                          disabled
+                          aria-hidden="true"
+                          tabIndex={-1}
+                        />
+                      )}
+                      {fromName}
+                    </span>
+                  </TableHead>
+                  {labels.map((to) => (
+                    <TableCell
+                      variant={from === to ? "matrix-diagonal" : "matrix"}
+                      key={to}
+                      data-custom={
+                        from !== to && matrix[from][to] !== defaults[from][to]
+                      }
+                    >
+                      <TimeCell
+                        unit={unit}
+                        fromId={from}
+                        toId={to}
+                        from={fromName}
+                        to={name(to)}
+                        value={Number(
+                          (matrix[from][to] * factor).toPrecision(12),
+                        )}
+                        disabled={disabled}
+                        onError={setError}
+                        onCommit={handleCommit}
+                      />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </TableScroll>
-      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        Rows: from · Columns: to. Parallel cleaning uses the longest transition.
-      </p>
-      {disabled && !snapshot.transition_times && (
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          This saved schedule uses legacy setup settings. Create a new project
-          to use parallel cleaning times.
-        </p>
-      )}
+      <TableFooter>
+        {disabled && !snapshot.transition_times
+          ? "This saved schedule uses legacy setup settings. Create a new project to use parallel cleaning times."
+          : locked
+            ? "Changeover times locked. Create a new project to edit."
+            : "Rows: from · Columns: to. Parallel cleaning uses the longest transition."}
+      </TableFooter>
     </section>
   );
 }

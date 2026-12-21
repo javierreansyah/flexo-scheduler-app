@@ -1,0 +1,35 @@
+---
+const REPOSITORY = "https://github.com/javierreansyah/flexo-scheduler-app";
+const LINKS = [
+  { title: "Source code", href: REPOSITORY },
+  { title: "Report an issue", href: `${REPOSITORY}/issues` },
+];
+---
+
+<footer class="product-footer">
+  <div class="product-footer-content">
+    <div>
+      <p class="mb-4 text-xs uppercase tracking-widest text-muted-foreground">
+        Industrial Production Planning
+      </p>
+      <h2>Flexo Scheduler</h2>
+    </div>
+    <nav aria-label="Project repository">
+      <ul class="m-0 list-none text-sm">
+        {LINKS.map((item) => (
+          <li class="border-b border-border">
+            <a
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group flex items-center justify-between gap-4 py-4 text-foreground hover:text-muted-foreground"
+            >
+              <span class="group-hover:underline">{item.title}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</footer>

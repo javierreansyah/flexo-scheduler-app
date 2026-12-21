@@ -1,4 +1,3 @@
-"use client";
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 export function Slider({
   "aria-label": label,

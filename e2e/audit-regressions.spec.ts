@@ -83,3 +83,43 @@ test("deleting above a selected job clears the selection", async ({ page }) => {
     page.getByRole("button", { name: "Delete 1 selected", exact: true }),
   ).toHaveCount(0);
 });
+
+test("switching input tabs renders tabpanels immediately with no extra script requests", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("tab", { name: "Jobs", exact: true }),
+  ).toBeEnabled();
+  const scriptRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scriptRequests.push(request.url());
+  });
+  for (const [name, role, target] of [
+    ["Machines", "button", "Add Machine"],
+    ["Colors", "table", "Colors"],
+    ["Changeovers", "table", "Ink transition time matrix"],
+    ["Project", "region", "Horizon graph"],
+    ["Jobs", "button", "Add Job"],
+  ] as const) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    await expect(page.getByRole("tabpanel", { name })).toBeVisible();
+    await expect(
+      page.getByRole(role, { name: target, exact: true }),
+    ).toBeVisible();
+  }
+  expect(scriptRequests).toEqual([]);
+});
+
+test("data grid filter ignores hidden internal row index", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("New Job ID", { exact: true }).fill("Alpha");
+  await page.getByLabel("New Quantity", { exact: true }).fill("222");
+  await page.getByLabel("New Quantity", { exact: true }).press("Enter");
+  await page.getByLabel("New Job ID", { exact: true }).fill("Beta");
+  await page.getByLabel("New Quantity", { exact: true }).fill("333");
+  await page.getByLabel("New Quantity", { exact: true }).press("Enter");
+  await page.getByLabel("Search Table").fill("1");
+  await expect(page.getByText("0 of 2 rows", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Job ID row 2", { exact: true })).toHaveCount(0);
+});

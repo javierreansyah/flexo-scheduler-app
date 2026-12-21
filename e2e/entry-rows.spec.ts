@@ -16,7 +16,7 @@ test("blank rows create validated records and filters preserve the matrix", asyn
     "alpha",
   );
   await expect(page.getByLabel("New Job ID", { exact: true })).toHaveValue("");
-  await expect(page.getByText("1 rows", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 row", { exact: true })).toBeVisible();
   await page.getByLabel("New Job ID", { exact: true }).fill("alpha");
   await page.getByLabel("New Quantity", { exact: true }).fill("200");
   await page.getByLabel("New Quantity", { exact: true }).press("Enter");
@@ -29,14 +29,18 @@ test("blank rows create validated records and filters preserve the matrix", asyn
   await page.getByLabel("New Machine", { exact: true }).fill("Extra press");
   await page.getByLabel("New Pieces / min", { exact: true }).fill("120");
   await page.getByLabel("New Pieces / min", { exact: true }).press("Enter");
-  await expect(page.getByText("4 rows", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("tabpanel", { name: "Machines" })
+      .getByText("4 rows", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("New Machine", { exact: true })).toHaveValue("");
   await page.getByRole("tab", { name: "Colors", exact: true }).click();
   await page.getByLabel("New Color Name", { exact: true }).fill("Blue");
   await expect(
     page.getByRole("columnheader", { name: "Darkness", exact: true }),
   ).toHaveCount(0);
-  await page.getByLabel("New Color Name", { exact: true }).press("Tab");
+  await page.getByLabel("New Color Name", { exact: true }).press("Enter");
   await expect(page.getByLabel("Color Name 4", { exact: true })).toHaveValue(
     "Blue",
   );
@@ -44,7 +48,7 @@ test("blank rows create validated records and filters preserve the matrix", asyn
     "",
   );
   await page.getByLabel("Search Colors").fill("Blue");
-  await expect(page.getByText("1 rows", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 of 4 rows", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Color Name 1", { exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Changeovers", exact: true }).click();
   await page.getByLabel("Search Transitions").fill("Blue");

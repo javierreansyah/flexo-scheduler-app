@@ -9,7 +9,7 @@ test("setup is a separate bar from production", async ({ page }) => {
   await page.getByRole("button", { name: "Optimize", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Export Schedule CSV" }),
-  ).toHaveCount(0);
+  ).toBeEnabled();
   const setup = page.locator(".setup-bar").first();
   await expect(setup).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".job-bar").first()).toBeVisible();

@@ -1,5 +1,3 @@
-"use client";
-
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,7 +45,7 @@ export function CsvActions({ kind }: { kind: "jobs" | "machines" }) {
                 ),
               );
             } catch (error) {
-              setError(String(error));
+              setError(error instanceof Error ? error.message : String(error));
             }
           e.target.value = "";
         }}

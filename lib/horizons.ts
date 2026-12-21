@@ -11,14 +11,17 @@ export type HorizonNode = {
   unavailable?: boolean;
 };
 export type Horizons = { active: string; nodes: HorizonNode[] };
-export function stateOf(p: Project): HorizonState {
-  return structuredClone({
+function horizonStateOf(p: Project): HorizonState {
+  return {
     snapshot: p.snapshot,
     colors: p.colors,
     preset: p.preset,
     custom: p.custom,
     seed: p.seed,
-  });
+  };
+}
+export function stateOf(p: Project): HorizonState {
+  return structuredClone(horizonStateOf(p));
 }
 export function normalizeHorizons(p: Project): Project {
   if (p.horizons) return p;
@@ -47,11 +50,22 @@ export function activeNode(p: Project) {
 }
 export function trackChanges(previous: Project, next: Project): Project {
   if (next.horizons !== previous.horizons) return normalizeHorizons(next);
-  if (JSON.stringify(stateOf(previous)) === JSON.stringify(stateOf(next)))
+  if (
+    previous.snapshot === next.snapshot &&
+    previous.colors === next.colors &&
+    previous.preset === next.preset &&
+    previous.custom === next.custom &&
+    previous.seed === next.seed
+  )
     return next;
-  const graph = previous.horizons!,
-    node = activeNode(previous),
-    state = stateOf(next);
+  if (
+    JSON.stringify(horizonStateOf(previous)) ===
+    JSON.stringify(horizonStateOf(next))
+  )
+    return next;
+  const graph = previous.horizons!;
+  const node = activeNode(previous);
+  const state = stateOf(next);
   if (node.result === undefined)
     return {
       ...next,
@@ -87,14 +101,14 @@ export function selectedResult(p: Project): Result | undefined {
   }
 }
 export function commitResult(p: Project, result: Result): Project {
-  const graph = p.horizons!,
-    node = activeNode(p),
-    checkpoint: HorizonNode = {
-      id: node.result === undefined ? node.id : crypto.randomUUID(),
-      parent: node.result === undefined ? node.parent : node.id,
-      state: stateOf(p),
-      result: p.history.length,
-    };
+  const graph = p.horizons!;
+  const node = activeNode(p);
+  const checkpoint: HorizonNode = {
+    id: node.result === undefined ? node.id : crypto.randomUUID(),
+    parent: node.result === undefined ? node.parent : node.id,
+    state: stateOf(p),
+    result: p.history.length,
+  };
   return {
     ...p,
     history: [...p.history, result],
@@ -108,24 +122,17 @@ export function commitResult(p: Project, result: Result): Project {
   };
 }
 export function nodeLabels(p: Project) {
+  const counters = new Map<number, number>();
   return new Map(
-    p.horizons!.nodes.map((n) => [
-      n.id,
-      "Horizon " +
-        n.state.snapshot.now +
-        "h · " +
-        (n.result === undefined
-          ? "Draft"
-          : "C" +
-            (1 +
-              p
-                .horizons!.nodes.filter(
-                  (x) =>
-                    x.state.snapshot.now === n.state.snapshot.now &&
-                    x.result !== undefined,
-                )
-                .findIndex((x) => x.id === n.id))),
-    ]),
+    p.horizons!.nodes.map((n) => {
+      const time = n.state.snapshot.now;
+      if (n.result === undefined) {
+        return [n.id, `Horizon ${time}h · Draft`];
+      }
+      const next = (counters.get(time) ?? 0) + 1;
+      counters.set(time, next);
+      return [n.id, `Horizon ${time}h · C${next}`];
+    }),
   );
 }
 

@@ -1,12 +1,13 @@
-﻿"use client";
 import { Combobox } from "@base-ui/react/combobox";
 import { useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { Input } from "./input";
 
 export function InkCombobox({
   label,
   variant = "cell",
   options,
+  colorMap,
   value,
   disabled,
   onChange,
@@ -14,6 +15,7 @@ export function InkCombobox({
   label: string;
   variant?: "cell" | "default";
   options: string[];
+  colorMap?: ReadonlyMap<string, string>;
   value: string;
   disabled?: boolean;
   onChange: (value: string) => void;
@@ -39,28 +41,40 @@ export function InkCombobox({
       onValueChange={(items) => {
         onChange(items.join(", "));
         setQuery("");
-        setOpen(false);
       }}
     >
       <Combobox.Chips
         data-slot="ink-chips"
         ref={anchor}
-        className={`flex h-9 w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto rounded-none border bg-transparent py-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 data-disabled:cursor-not-allowed data-disabled:opacity-50 ${variant === "default" ? "border-input px-3" : "border-transparent px-2"}`}
+        className={`flex h-9 w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto rounded-none border bg-transparent py-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:opacity-50 ${variant === "default" ? "border-input px-3" : "border-transparent px-1 hover:not-data-disabled:border-border"}`}
       >
-        {selected.map((name, index) => (
-          <Combobox.Chip
-            key={`${name}-${index}`}
-            className="flex shrink-0 items-center gap-1 border border-border bg-muted px-2 text-sm"
-          >
-            {name}
-            <Combobox.ChipRemove
-              aria-label={`Remove ${name}`}
-              className="outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        {selected.map((name, index) => {
+          const hex = colorMap?.get(name);
+          return (
+            <Combobox.Chip
+              key={`${name}-${index}`}
+              className="flex shrink-0 items-center gap-1.5 border border-border bg-muted pl-2 pr-0.5 text-sm"
             >
-              <X className="size-3" />
-            </Combobox.ChipRemove>
-          </Combobox.Chip>
-        ))}
+              {hex && (
+                <Input
+                  variant="indicator"
+                  type="color"
+                  value={hex}
+                  disabled
+                  aria-hidden="true"
+                  tabIndex={-1}
+                />
+              )}
+              <span>{name}</span>
+              <Combobox.ChipRemove
+                aria-label={`Remove ${name}`}
+                className="inline-flex size-6 items-center justify-center outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-3.5" />
+              </Combobox.ChipRemove>
+            </Combobox.Chip>
+          );
+        })}
         <Combobox.Input
           aria-label={label}
           placeholder={selected.length ? "" : "Choose Inks"}
@@ -84,21 +98,47 @@ export function InkCombobox({
         />
       </Combobox.Chips>
       <Combobox.Portal>
-        <Combobox.Positioner anchor={anchor} sideOffset={4} className="z-50">
-          <Combobox.Popup className="max-h-60 min-w-(--anchor-width) overflow-auto border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+        <Combobox.Positioner
+          anchor={anchor}
+          side={variant === "default" ? "top" : "bottom"}
+          sideOffset={4}
+          className="z-50"
+        >
+          <Combobox.Popup
+            data-slot="ink-popup"
+            className="max-h-60 min-w-(--anchor-width) overflow-auto border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+          >
             <Combobox.Empty className="px-2 py-2 text-sm text-muted-foreground empty:py-0">
               No colors found.
             </Combobox.Empty>
             <Combobox.List>
-              {(item: string) => (
-                <Combobox.Item
-                  key={item}
-                  value={item}
-                  className="flex min-h-9 cursor-default items-center px-2 text-sm outline-none data-highlighted:bg-accent data-selected:font-medium"
-                >
-                  {item}
-                </Combobox.Item>
-              )}
+              {(item: string) => {
+                const hex = colorMap?.get(item);
+                return (
+                  <Combobox.Item
+                    key={item}
+                    value={item}
+                    className="flex min-h-9 cursor-default items-center justify-between gap-2 px-2 text-sm outline-none data-highlighted:bg-accent data-selected:font-medium"
+                  >
+                    <span className="flex items-center gap-2">
+                      {hex && (
+                        <Input
+                          variant="indicator"
+                          type="color"
+                          value={hex}
+                          disabled
+                          aria-hidden="true"
+                          tabIndex={-1}
+                        />
+                      )}
+                      <span>{item}</span>
+                    </span>
+                    <Combobox.ItemIndicator>
+                      <Check className="size-4" />
+                    </Combobox.ItemIndicator>
+                  </Combobox.Item>
+                );
+              }}
             </Combobox.List>
           </Combobox.Popup>
         </Combobox.Positioner>

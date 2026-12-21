@@ -1,13 +1,30 @@
-import industry from "./industry.json";
+import industry from "./industry.json" with { type: "json" };
 import type { Snapshot } from "./model";
 export type InkCosts = Record<string, Record<string, number>>;
+const INDUSTRY_DARKNESS = new Map(
+  industry.colors.map((color) => [String(color.id), color.darkness]),
+);
 export function industryInkCost(from: string, to: string) {
   const level = (id: string) =>
-    id === "empty"
-      ? 0
-      : (industry.colors.find((color) => String(color.id) === id)?.darkness ??
-        Number(id));
+    id === "empty" ? 0 : (INDUSTRY_DARKNESS.get(id) ?? Number(id));
   return Number(level(from) > level(to));
+}
+export function sameMatrix(a?: InkCosts, b?: InkCosts): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  for (const from of aKeys) {
+    const rowA = a[from];
+    const rowB = b[from];
+    if (!rowB || !Object.hasOwn(b, from)) return false;
+    const toKeys = Object.keys(rowA);
+    if (toKeys.length !== Object.keys(rowB).length) return false;
+    for (const to of toKeys) {
+      if (!Object.hasOwn(rowB, to) || rowA[to] !== rowB[to]) return false;
+    }
+  }
+  return true;
 }
 export function inkLabels(snapshot: Snapshot, includeIndustry = true) {
   return [

@@ -1,6 +1,5 @@
-"use client";
 import { Menu } from "@base-ui/react/menu";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 export const DropdownMenu = Menu.Root;
 export const DropdownMenuTrigger = Menu.Trigger;
 export function DropdownMenuContent({ className, ...props }: Menu.Popup.Props) {

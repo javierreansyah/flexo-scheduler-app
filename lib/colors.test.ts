@@ -10,3 +10,17 @@ it("supports named colors while preserving numeric engine inputs", () => {
   expect(importProject(JSON.parse(JSON.stringify(p))).colors).toEqual(p.colors);
   expect(projectColors(example()).map((c) => c.id)).toContain(9);
 });
+it("generates comma-free fallback names for color IDs above 26", () => {
+  const p = initial();
+  p.snapshot.jobs = [
+    { id: "high-id", quantity: 100, inks: [27, 44], arrival_time: 0 },
+  ];
+  const derived = projectColors(p);
+  expect(derived.filter((c) => c.id >= 27).map((c) => c.name)).toEqual([
+    "Color 27",
+    "Color 44",
+  ]);
+  expect(derived.every((c) => !c.name.includes(","))).toBe(true);
+  p.colors = derived;
+  expect(importProject(JSON.parse(JSON.stringify(p))).colors).toEqual(derived);
+});

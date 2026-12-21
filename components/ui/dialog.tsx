@@ -1,4 +1,3 @@
-"use client";
 import { Dialog as Primitive } from "@base-ui/react/dialog";
 export const Dialog = Primitive.Root;
 export function DialogTitle(props: Primitive.Title.Props) {
